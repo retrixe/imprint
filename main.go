@@ -25,7 +25,7 @@ import (
 
 // TODO: Future support for flashing to an internal drive?
 
-const version = "1.0.0-alpha.3"
+const version = "1.0.0-alpha.4"
 
 var w webview.WebView
 var overrideUrl = ""
