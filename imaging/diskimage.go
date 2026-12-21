@@ -162,6 +162,9 @@ func WriteDiskImage(iff string, of string) error {
 		}
 	}
 	// t, _ := io.CopyBuffer(dest, file, buf); total = int(t)
+	// FIXME(darwin): This may not work correctly on macOS, F_FULLFSYNC might fail on block devices
+	// We may need to investigate calling an ioctl like so:
+	// https://github.com/retrixe/ms-sys/commit/508ad4d1dd236cca32ce11f7d3f3847f022f36e2
 	err = dest.Sync()
 	if err != nil {
 		return fmt.Errorf("failed to sync writes to disk! %w", err)
