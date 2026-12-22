@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,7 +125,7 @@ func main() {
 	// Model
 	fileState := binding.NewString()
 	deviceState := binding.NewString()
-	devicesState := binding.NewStringList()
+	devicesState := binding.NewItem(func(a, b []imaging.Device) bool { return slices.Equal(a, b) })
 	//progress := binding.NewInt()
 
 	// Controller
@@ -146,46 +146,16 @@ func main() {
 				})
 			}
 		}
-		stringifiedDevices := make([]string, len(devices))
-		for index, device := range devices {
-			base := strconv.FormatInt(device.Bytes, 10) + " " + device.Name
-			if device.Model == "" {
-				stringifiedDevices[index] = base + " (" + device.Size + ")"
-			} else {
-				stringifiedDevices[index] = base + " (" + device.Model + ", " + device.Size + ")"
-			}
-		}
-		devicesState.Set(stringifiedDevices)
-		deviceState.Set("")
+		devicesState.Set(devices)
 	}
 
 	// View
-	w.SetContent(ui.MainScreen(fileState))
+	mainScreen, _ := ui.MainScreen(w, refreshDevices, fileState, devicesState, deviceState)
+	w.SetContent(mainScreen)
 
 	a.Lifecycle().SetOnStarted(func() { go refreshDevices() })
 	w.ShowAndRun()
-	/*// Bind a function to prompt for file.
-	w.Bind("promptForFile", func() {
-		homedir, err := os.UserHomeDir()
-		if err != nil {
-			homedir = "/"
-		}
-		filename, err := dialog.File().Title("Select image to flash").SetStartDir(homedir).Filter("Disk image file", "raw", "iso", "img", "dmg").Load()
-		if err != nil && err.Error() != "Cancelled" {
-			w.Eval("setDialogReact(" + ParseToJsString("Error: "+err.Error()) + ")")
-			return
-		} else if err == nil {
-			stat, err := os.Stat(filename)
-			if err != nil {
-				w.Eval("setDialogReact(" + ParseToJsString("Error: "+err.Error()) + ")")
-			} else if !stat.Mode().IsRegular() {
-				w.Eval("setDialogReact(" + ParseToJsString("Error: Select a regular file!") + ")")
-			} else { // Send this back to React.
-				w.Eval("setFileReact(" + ParseToJsString(filename) + ")")
-			}
-		}
-	})
-
+	/* FIXME
 	// Bind flashing.
 	var inputPipe io.WriteCloser
 	var cancelled bool = false
@@ -195,12 +165,6 @@ func main() {
 		stat, err := os.Stat(file)
 		if err != nil {
 			w.Eval("setDialogReact(" + ParseToJsString("Error: "+err.Error()) + ")")
-			return
-		} else if !stat.Mode().IsRegular() {
-			w.Eval("setDialogReact(" + ParseToJsString("Error: Select a regular file!") + ")")
-			return
-		} else if stat.Size() > deviceSize {
-			w.Eval("setDialogReact(" + ParseToJsString("Error: The disk image is too big to fit on the selected drive!") + ")")
 			return
 		}
 		fileSizeStr := strconv.FormatInt(stat.Size(), 10)
