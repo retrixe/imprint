@@ -126,7 +126,6 @@ func main() {
 	fileState := binding.NewString()
 	deviceState := binding.NewString()
 	devicesState := binding.NewItem(func(a, b []imaging.Device) bool { return slices.Equal(a, b) })
-	//progress := binding.NewInt()
 
 	// Controller
 	refreshDevices := func() {
@@ -150,8 +149,11 @@ func main() {
 	}
 
 	// View
-	mainScreen, _ := ui.MainScreen(w, refreshDevices, fileState, devicesState, deviceState)
-	w.SetContent(mainScreen)
+	_, teardownMainScreen :=
+		ui.MainScreen(w, refreshDevices, fileState, devicesState, deviceState)
+	teardownMainScreen()
+	progressScreen := ui.ProgressScreen(w, refreshDevices, fileState, devicesState, deviceState)
+	w.SetContent(progressScreen)
 
 	a.Lifecycle().SetOnStarted(func() { go refreshDevices() })
 	w.ShowAndRun()
