@@ -6,46 +6,29 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	_ "embed"
 
-	"github.com/retrixe/imprint/app"
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/data/binding"
+	"fyne.io/fyne/v2/dialog"
+
 	"github.com/retrixe/imprint/imaging"
-	"github.com/sqweek/dialog"
-	webview "github.com/webview/webview_go"
+	"github.com/retrixe/imprint/ui"
 )
 
 // TODO: Future support for flashing to an internal drive?
 
 const version = "1.0.0-alpha.4"
 
-var w webview.WebView
-var overrideUrl = ""
-
-//go:embed renderer/index.html
-var html string
-
-//go:embed dist/index.css
-var css string
-
-//go:embed dist/index.js
-var js string
-
-// ParseToJsString takes a string, escapes slashes and double-quotes, adds newlines for multi-line
-// strings and wraps it in double-quotes, allowing it to be passed to JavaScript.
-func ParseToJsString(s string) string {
-	return strings.ReplaceAll(
-		`"`+strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`)+`"`,
-		"\n", `\n`)
-}
+var debug bool
 
 var vFlag = flag.Bool("v", false, "")
 var versionFlag = flag.Bool("version", false, "Show version")
@@ -132,29 +115,27 @@ func main() {
 		flag.Usage()
 		os.Exit(1)
 	}
-	debug := false
 	if val, exists := os.LookupEnv("DEBUG"); exists {
 		debug = val == "true"
 	}
-	w = webview.New(debug)
-	defer w.Destroy()
-	w.SetSize(640, 320, webview.HintNone)
-	w.SetTitle("Imprint " + version)
+	a := app.New()
+	w := a.NewWindow("Imprint " + version)
+	w.Resize(fyne.NewSize(640, 320))
 
-	// Bind a function to inject JavaScript and CSS via webview.Eval.
-	w.Bind("initiate", func() {
-		w.Eval(`document.getElementById('inject-css').textContent = ` + ParseToJsString(css))
-		w.Eval(js)
-	})
+	// Model
+	fileState := binding.NewString()
+	deviceState := binding.NewString()
+	devicesState := binding.NewStringList()
+	//progress := binding.NewInt()
 
-	// Bind a function to request refresh of devices attached.
-	w.Bind("refreshDevices", func() {
+	// Controller
+	refreshDevices := func() {
 		devices, err := imaging.GetDevices(imaging.SystemPlatform)
 		if err != nil {
-			w.Eval("setDialogReact(" + ParseToJsString("Error: "+err.Error()) + ")")
+			fyne.Do(func() { dialog.ShowError(err, w) })
 			return
 		}
-		if os.Getenv("DEBUG") == "true" {
+		if debug {
 			workdir, err := os.Getwd()
 			if err == nil {
 				devices = append(devices, imaging.Device{
@@ -165,20 +146,25 @@ func main() {
 				})
 			}
 		}
-		jsonifiedDevices := make([]string, len(devices))
+		stringifiedDevices := make([]string, len(devices))
 		for index, device := range devices {
 			base := strconv.FormatInt(device.Bytes, 10) + " " + device.Name
 			if device.Model == "" {
-				jsonifiedDevices[index] = ParseToJsString(base + " (" + device.Size + ")")
+				stringifiedDevices[index] = base + " (" + device.Size + ")"
 			} else {
-				jsonifiedDevices[index] = ParseToJsString(base + " (" + device.Model + ", " + device.Size + ")")
+				stringifiedDevices[index] = base + " (" + device.Model + ", " + device.Size + ")"
 			}
 		}
-		// Call setDevicesReact.
-		w.Eval("setDevicesReact([" + strings.Join(jsonifiedDevices, ", ") + "])")
-	})
+		devicesState.Set(stringifiedDevices)
+		deviceState.Set("")
+	}
 
-	// Bind a function to prompt for file.
+	// View
+	w.SetContent(ui.MainScreen(fileState))
+
+	a.Lifecycle().SetOnStarted(func() { go refreshDevices() })
+	w.ShowAndRun()
+	/*// Bind a function to prompt for file.
 	w.Bind("promptForFile", func() {
 		homedir, err := os.UserHomeDir()
 		if err != nil {
@@ -266,13 +252,5 @@ func main() {
 			cancelled = true
 			w.Dispatch(func() { w.Eval("setProgressReact(\"Cancelled the operation!\")") })
 		}
-	})
-
-	if overrideUrl != "" {
-		w.Navigate(overrideUrl)
-	} else {
-		w.Navigate("data:text/html," + strings.ReplaceAll(html,
-			"<script type=\"module\" src=\"./index.tsx\" />", "<script>initiate()</script>"))
-	}
-	w.Run()
+	})*/
 }
