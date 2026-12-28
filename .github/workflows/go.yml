@@ -12,7 +12,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-latest, windows-latest]
     steps:
       - name: Check out code into the Go module directory
         uses: actions/checkout@v4
@@ -34,10 +34,10 @@ jobs:
         id: go
 
       - name: Install dependencies on Ubuntu
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends libwebkit2gtk-4.0-dev
-        if: ${{ success() && matrix.os == 'ubuntu-22.04' }}
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.0-dev
 
       - name: Get dependencies
         run: |
@@ -47,11 +47,17 @@ jobs:
       - name: Build
         run: yarn build
 
+      - name: Verify Linux ARM64 binary
+        if: matrix.os == 'ubuntu-22.04-arm'
+        run: |
+          go version -m ./imprint | grep -w 'GOARCH=arm64'
+          ./imprint --version
+
       - name: Test
         run: yarn lint && go test -v ./...
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: imprint-${{ runner.os }}
+          name: imprint-${{ runner.os }}-${{ runner.arch }}
           path: imprint*
