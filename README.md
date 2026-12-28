@@ -14,6 +14,20 @@ A small, intuitive app to flash ISOs and disk images to external drives e.g. USB
    - On Linux, extract the archive and double-click the `imprint` app.
 3. Proceed to flash your drive by following the steps in the app 🎉
 
+## Linux ARM64 builds
+
+For 64-bit ARM Linux, download `imprint-Linux-ARM64` from a successful [Go CI run](https://github.com/retrixe/imprint/actions/workflows/go.yml). Extract it, run `chmod +x imprint`, then check `./imprint --version`. The binary requires GTK 3 and WebKit2GTK 4.0 (`libwebkit2gtk-4.0-37` on Ubuntu 22.04).
+
+CI builds natively on Ubuntu 22.04 ARM64 so cgo can link against the host's GTK and WebKit libraries. To reproduce the build on that platform with Go 1.22+, Node.js LTS and Corepack enabled:
+
+```sh
+sudo apt-get install build-essential pkg-config libwebkit2gtk-4.0-dev
+yarn install --immutable
+yarn build
+./imprint --version
+go test ./...
+```
+
 ## Supported Images / Hardware
 
 This app is tested with a variety of ISOs from various Linux distributions e.g. Ubuntu, Fedora, openSUSE, Raspbian, etc. It should work with all disk images which can be flashed directly through `dd`.
