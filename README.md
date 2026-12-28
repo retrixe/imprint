@@ -16,7 +16,9 @@ A small, intuitive app to flash ISOs and disk images to external drives e.g. USB
 
 ## Linux ARM64 builds
 
-For 64-bit ARM Linux, download `imprint-Linux-ARM64` from a successful [Go CI run](https://github.com/retrixe/imprint/actions/workflows/go.yml). Extract it, run `chmod +x imprint`, then check `./imprint --version`. The binary requires GTK 3 and WebKit2GTK 4.0 (`libwebkit2gtk-4.0-37` on Ubuntu 22.04).
+For 64-bit ARM Linux, download `imprint-Linux-ARM64` from a successful [Go CI run](https://github.com/retrixe/imprint/actions/workflows/go.yml). On Ubuntu 22.04, install `libwebkit2gtk-4.0-dev`, extract the artifact, run `chmod +x imprint`, then launch `./imprint`.
+
+The current WebView binding looks up `libwebkit2gtk-4.0.so` at runtime. Ubuntu ships this unversioned link in the development package. With only `libwebkit2gtk-4.0-37` installed, `./imprint --version` can succeed while the app opens a blank window.
 
 CI builds natively on Ubuntu 22.04 ARM64 so cgo can link against the host's GTK and WebKit libraries. To reproduce the build on that platform with Go 1.22+, Node.js LTS and Corepack enabled:
 
